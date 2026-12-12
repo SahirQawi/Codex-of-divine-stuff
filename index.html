@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Codex of Divine - Interactive Book</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, html {
+      width: 100%;
+      height: 100%;
+      background-color: #1a1a1a;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    /* Mobile prompt banner (visible when embedded or on small screens) */
+    #mobile-banner {
+      background: #252525;
+      border-bottom: 1px solid #383838;
+      padding: 8px 12px;
+      text-align: center;
+      font-size: 13px;
+      color: #e0e0e0;
+      z-index: 30;
+    }
+    #mobile-banner a {
+      color: #60a5fa;
+      font-weight: 600;
+      text-decoration: underline;
+    }
+    #loader {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #1a1a1a;
+      z-index: 50;
+      gap: 12px;
+    }
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid rgba(255,255,255,0.2);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #book-wrapper {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      width: 100%;
+      overflow: hidden;
+    }
+    .page {
+      background-color: #fdfaf5;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .page canvas {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain;
+    }
+    #controls {
+      height: 56px;
+      background: #111111;
+      border-top: 1px solid #333;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 0 12px;
+      z-index: 20;
+    }
+    button {
+      background: #2c2c2c;
+      color: #fff;
+      border: 1px solid #444;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
+    }
+    button:active { background: #444; }
+    #page-info {
+      font-size: 13px;
+      min-width: 75px;
+      text-align: center;
+      color: #ccc;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Mobile Link Banner -->
+  <div id="mobile-banner">
+    Accessing by mobile? <a href="https://sahirqawi.github.io/Codex-of-divine-stuff/" target="_blank" rel="noopener">Click here to open in full screen</a>
+  </div>
+
+  <div id="loader">
+    <div class="spinner"></div>
+    <div id="loading-text">Loading Codex of Divine...</div>
+  </div>
+
+  <div id="book-wrapper">
+    <div id="flipbook"></div>
+  </div>
+
+  <div id="controls">
+    <button id="prev-btn">◀ Prev</button>
+    <span id="page-info">Page 1</span>
+    <button id="next-btn">Next ▶</button>
+    <button id="fs-btn">⛶ Full Screen</button>
+  </div>
+
+  <script>
+    const PDF_URL = 'https://cdn.jsdelivr.net/gh/SahirQawi/Codex-of-divine-stuff@main/Codex%20of%20divine.pdf';
+    const GITHUB_PAGES_URL = 'https://sahirqawi.github.io/Codex-of-divine-stuff/';
+
+    // Hide the "Accessing by mobile?" banner if already open directly on GitHub Pages
+    if (window.self === window.top) {
+      document.getElementById('mobile-banner').style.display = 'none';
+    }
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    async function initBook() {
+      const loadingText = document.getElementById('loading-text');
+      const flipbookEl = document.getElementById('flipbook');
+      
+      try {
+        const pdf = await pdfjsLib.getDocument(PDF_URL).promise;
+        const totalPages = pdf.numPages;
+
+        const firstPage = await pdf.getPage(1);
+        const baseViewport = firstPage.getViewport({ scale: 1 });
+        const aspectRatio = baseViewport.width / baseViewport.height;
+
+        const renderScale = window.innerWidth < 768 ? 1.5 : 1.8;
+
+        for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+          loadingText.textContent = `Rendering page ${pageNum} of ${totalPages}...`;
+          const page = await pdf.getPage(pageNum);
+          const viewport = page.getViewport({ scale: renderScale });
+
+          const pageDiv = document.createElement('div');
+          pageDiv.className = 'page';
+
+          const canvas = document.createElement('canvas');
+          const context = canvas.getContext('2d');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+
+          await page.render({ canvasContext: context, viewport: viewport }).promise;
+          pageDiv.appendChild(canvas);
+          flipbookEl.appendChild(pageDiv);
+        }
+
+        const wrapper = document.getElementById('book-wrapper');
+        const isMobile = window.innerWidth < 768;
+        const maxH = wrapper.clientHeight - 24;
+        const maxW = isMobile ? (wrapper.clientWidth - 24) : ((wrapper.clientWidth - 48) / 2);
+
+        let pageHeight = maxH;
+        let pageWidth = pageHeight * aspectRatio;
+
+        if (pageWidth > maxW) {
+          pageWidth = maxW;
+          pageHeight = pageWidth / aspectRatio;
+        }
+
+        const pageFlip = new St.PageFlip(flipbookEl, {
+          width: Math.floor(pageWidth),
+          height: Math.floor(pageHeight),
+          size: 'fixed',
+          showCover: true,
+          usePortrait: isMobile,
+          mobileScrollSupport: false,
+          maxShadowOpacity: 0.4
+        });
+
+        pageFlip.loadFromHTML(document.querySelectorAll('.page'));
+
+        const pageInfo = document.getElementById('page-info');
+        const updatePageInfo = () => {
+          const current = pageFlip.getCurrentPageIndex() + 1;
+          pageInfo.textContent = `${current} / ${totalPages}`;
+        };
+        updatePageInfo();
+
+        pageFlip.on('flip', updatePageInfo);
+        document.getElementById('prev-btn').addEventListener('click', () => pageFlip.flipPrev());
+        document.getElementById('next-btn').addEventListener('click', () => pageFlip.flipNext());
+
+        // Full Screen Button Handler (falls back to opening GitHub Pages on iOS Safari)
+        document.getElementById('fs-btn').addEventListener('click', () => {
+          const elem = document.documentElement;
+          if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            if (elem.requestFullscreen) {
+              elem.requestFullscreen().catch(() => window.open(GITHUB_PAGES_URL, '_blank'));
+            } else if (elem.webkitRequestFullscreen) {
+              elem.webkitRequestFullscreen();
+            } else {
+              window.open(GITHUB_PAGES_URL, '_blank');
+            }
+          } else {
+            if (document.exitFullscreen) {
+              document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              document.webkitExitFullscreen();
+            }
+          }
+        });
+
+        document.getElementById('loader').style.display = 'none';
+      } catch (err) {
+        loadingText.textContent = 'Error loading PDF: ' + err.message;
+        console.error(err);
+      }
+    }
+
+    initBook();
+  </script>
+</body>
+</html>
