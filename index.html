@@ -201,7 +201,7 @@
   </div>
 
   <script>
-    const PDF_URL = 'https://cdn.jsdelivr.net/gh/SahirQawi/Codex-of-divine-stuff@main/Codex%20of%20divine.pdf';
+    const PDF_URL = 'https://cdn.jsdelivr.net/gh/SahirQawi/Codex-of-divine-stuff@main/THE%20CODEX%20OF%20THE%20DIVINE.pdf';
     const GITHUB_PAGES_URL = 'https://sahirqawi.github.io/Codex-of-divine-stuff/';
 
     const TABLE_OF_CONTENTS = [
@@ -394,7 +394,7 @@
     let totalPdfPages = 136;
     let activeBookIndex = 0;
     let pageAspectRatio = 0.7;
-    const originalPages = []; // Keeps live canvases with drawn pixels intact
+    const originalPages = [];
 
     const booksRow = document.getElementById('books-row');
     const chaptersRow = document.getElementById('chapters-row');
@@ -483,11 +483,10 @@
         pageFlip = null;
       }
 
-      // Recreate clean #flipbook container and re-attach the original live canvases
       wrapper.innerHTML = '<div id="flipbook"></div>';
       const flipbookEl = document.getElementById('flipbook');
       originalPages.forEach(pageDiv => {
-        pageDiv.removeAttribute('style'); // Clear inline positioning left by previous StPageFlip instance
+        pageDiv.removeAttribute('style');
         flipbookEl.appendChild(pageDiv);
       });
 
