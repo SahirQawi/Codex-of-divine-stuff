@@ -23,7 +23,7 @@
       flex-shrink: 0;
       background: #252525;
       border-bottom: 1px solid #383838;
-      padding: 6px 12px;
+      padding: 8px 12px;
       text-align: center;
       font-size: 12px;
       color: #e0e0e0;
@@ -176,7 +176,7 @@
 <body>
 
   <div id="mobile-banner">
-    Accessing by mobile? <a href="https://sahirqawi.github.io/Codex-of-divine-stuff/" target="_blank" rel="noopener">Click here to open in full screen</a>
+    Reading on a phone? <a href="https://docs.google.com/document/d/15OCB0fQLryqcbXJwUTu7LXwBRX6drixqi8pOn9G8_qc/edit?usp=sharing" target="_blank" rel="noopener">Open in Google Docs</a>
   </div>
 
   <div id="loader">
@@ -384,9 +384,11 @@
       }
     ];
 
-    if (window.self === window.top) {
-      document.getElementById('mobile-banner').style.display = 'none';
+    function updateMobileBannerVisibility() {
+      const banner = document.getElementById('mobile-banner');
+      banner.style.display = window.innerWidth < 768 ? 'block' : 'none';
     }
+    updateMobileBannerVisibility();
 
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -573,6 +575,7 @@
         });
 
         const handleResize = () => {
+          updateMobileBannerVisibility();
           if (!pageFlip) return;
           const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
           fsBtn.textContent = isFs ? '✕ Exit Full Screen' : '⛶ Full Screen';
@@ -582,6 +585,7 @@
         document.addEventListener('fullscreenchange', handleResize);
         document.addEventListener('webkitfullscreenchange', handleResize);
         window.addEventListener('orientationchange', handleResize);
+        window.addEventListener('resize', updateMobileBannerVisibility);
 
         document.getElementById('loader').style.display = 'none';
       } catch (err) {
