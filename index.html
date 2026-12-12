@@ -11,7 +11,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      height: 100dvh; /* Ensures bottom bars never get pushed off mobile/fullscreen screens */
+      height: 100dvh;
       background-color: #1a1a1a;
       color: #ffffff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -56,7 +56,7 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     #book-wrapper {
       flex: 1 1 auto;
-      min-height: 0; /* Critical so flex child shrinks cleanly above the bottom bars */
+      min-height: 0;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -107,7 +107,6 @@
       text-align: center;
       color: #ccc;
     }
-    /* Two-Tier Books & Chapters Navigation (Visible on Mobile & Full Screen) */
     #toc-container {
       flex-shrink: 0;
       width: 100%;
@@ -395,6 +394,7 @@
     let totalPdfPages = 136;
     let activeBookIndex = 0;
     let pageAspectRatio = 0.7;
+    const originalPages = []; // Keeps live canvases with drawn pixels intact
 
     const booksRow = document.getElementById('books-row');
     const chaptersRow = document.getElementById('chapters-row');
@@ -476,16 +476,20 @@
       return { width: Math.floor(pageWidth), height: Math.floor(pageHeight), isMobile };
     }
 
-    function rebuildFlipbookAtCurrentPage() {
-      if (!pageFlip) return;
-      const currentPageIdx = pageFlip.getCurrentPageIndex();
-      const pagesHTML = Array.from(document.querySelectorAll('.page')).map(el => el.cloneNode(true));
-      
-      pageFlip.destroy();
+    function mountFlipbook(startPageIdx = 0) {
       const wrapper = document.getElementById('book-wrapper');
+      if (pageFlip) {
+        pageFlip.destroy();
+        pageFlip = null;
+      }
+
+      // Recreate clean #flipbook container and re-attach the original live canvases
       wrapper.innerHTML = '<div id="flipbook"></div>';
       const flipbookEl = document.getElementById('flipbook');
-      pagesHTML.forEach(p => flipbookEl.appendChild(p));
+      originalPages.forEach(pageDiv => {
+        pageDiv.removeAttribute('style'); // Clear inline positioning left by previous StPageFlip instance
+        flipbookEl.appendChild(pageDiv);
+      });
 
       const dims = calculateBookDimensions();
       pageFlip = new St.PageFlip(flipbookEl, {
@@ -498,20 +502,24 @@
         maxShadowOpacity: 0.4
       });
 
-      pageFlip.loadFromHTML(document.querySelectorAll('.page'));
-      pageFlip.turnToPage(currentPageIdx);
+      pageFlip.loadFromHTML(originalPages);
+      if (startPageIdx > 0) {
+        pageFlip.turnToPage(startPageIdx);
+      }
 
       const pageInfo = document.getElementById('page-info');
-      pageFlip.on('flip', () => {
+      const onPageChange = () => {
         const currentPdfPage = pageFlip.getCurrentPageIndex() + 1;
         pageInfo.textContent = `${currentPdfPage} / ${totalPdfPages}`;
         renderBooksAndChapters(currentPdfPage);
-      });
+      };
+
+      onPageChange();
+      pageFlip.on('flip', onPageChange);
     }
 
     async function initBook() {
       const loadingText = document.getElementById('loading-text');
-      const flipbookEl = document.getElementById('flipbook');
       
       try {
         const pdf = await pdfjsLib.getDocument(PDF_URL).promise;
@@ -537,34 +545,13 @@
 
           await page.render({ canvasContext: context, viewport: viewport }).promise;
           pageDiv.appendChild(canvas);
-          flipbookEl.appendChild(pageDiv);
+          originalPages.push(pageDiv);
         }
 
-        const dims = calculateBookDimensions();
-        pageFlip = new St.PageFlip(flipbookEl, {
-          width: dims.width,
-          height: dims.height,
-          size: 'fixed',
-          showCover: true,
-          usePortrait: dims.isMobile,
-          mobileScrollSupport: false,
-          maxShadowOpacity: 0.4
-        });
+        mountFlipbook(0);
 
-        pageFlip.loadFromHTML(document.querySelectorAll('.page'));
-
-        const pageInfo = document.getElementById('page-info');
-        const onPageChange = () => {
-          const currentPdfPage = pageFlip.getCurrentPageIndex() + 1;
-          pageInfo.textContent = `${currentPdfPage} / ${totalPdfPages}`;
-          renderBooksAndChapters(currentPdfPage);
-        };
-
-        onPageChange();
-        pageFlip.on('flip', onPageChange);
-
-        document.getElementById('prev-btn').addEventListener('click', () => pageFlip.flipPrev());
-        document.getElementById('next-btn').addEventListener('click', () => pageFlip.flipNext());
+        document.getElementById('prev-btn').addEventListener('click', () => pageFlip && pageFlip.flipPrev());
+        document.getElementById('next-btn').addEventListener('click', () => pageFlip && pageFlip.flipNext());
 
         const fsBtn = document.getElementById('fs-btn');
         fsBtn.addEventListener('click', () => {
@@ -586,11 +573,12 @@
           }
         });
 
-        // Automatically resize the book when entering/exiting Full Screen or rotating a phone
         const handleResize = () => {
+          if (!pageFlip) return;
           const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
           fsBtn.textContent = isFs ? '✕ Exit Full Screen' : '⛶ Full Screen';
-          setTimeout(rebuildFlipbookAtCurrentPage, 150);
+          const currentIdx = pageFlip.getCurrentPageIndex();
+          setTimeout(() => mountFlipbook(currentIdx), 150);
         };
         document.addEventListener('fullscreenchange', handleResize);
         document.addEventListener('webkitfullscreenchange', handleResize);
