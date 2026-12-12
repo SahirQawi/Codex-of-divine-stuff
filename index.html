@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Codex of Divine - Interactive Book</title>
+  <title>The Codex of the Divine - Interactive Book</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body, html {
+    html, body {
       width: 100%;
       height: 100%;
+      height: 100dvh; /* Ensures bottom bars never get pushed off mobile/fullscreen screens */
       background-color: #1a1a1a;
       color: #ffffff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -18,13 +19,13 @@
       flex-direction: column;
       overflow: hidden;
     }
-    /* Mobile prompt banner (visible when embedded or on small screens) */
     #mobile-banner {
+      flex-shrink: 0;
       background: #252525;
       border-bottom: 1px solid #383838;
-      padding: 8px 12px;
+      padding: 6px 12px;
       text-align: center;
-      font-size: 13px;
+      font-size: 12px;
       color: #e0e0e0;
       z-index: 30;
     }
@@ -34,19 +35,19 @@
       text-decoration: underline;
     }
     #loader {
-      position: absolute;
+      position: fixed;
       inset: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: #1a1a1a;
+      background: rgba(26, 26, 26, 0.96);
       z-index: 50;
       gap: 12px;
     }
     .spinner {
-      width: 40px;
-      height: 40px;
+      width: 38px;
+      height: 38px;
       border: 4px solid rgba(255,255,255,0.2);
       border-top-color: #ffffff;
       border-radius: 50%;
@@ -54,11 +55,12 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
     #book-wrapper {
-      flex: 1;
+      flex: 1 1 auto;
+      min-height: 0; /* Critical so flex child shrinks cleanly above the bottom bars */
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 12px;
+      padding: 8px;
       width: 100%;
       overflow: hidden;
     }
@@ -76,21 +78,22 @@
       object-fit: contain;
     }
     #controls {
-      height: 56px;
-      background: #111111;
-      border-top: 1px solid #333;
+      flex-shrink: 0;
+      height: 44px;
+      background: #141414;
+      border-top: 1px solid #2e2e2e;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 12px;
-      padding: 0 12px;
+      gap: 10px;
+      padding: 0 10px;
       z-index: 20;
     }
     button {
       background: #2c2c2c;
       color: #fff;
       border: 1px solid #444;
-      padding: 8px 14px;
+      padding: 6px 12px;
       border-radius: 6px;
       font-size: 13px;
       cursor: pointer;
@@ -100,22 +103,86 @@
     button:active { background: #444; }
     #page-info {
       font-size: 13px;
-      min-width: 75px;
+      min-width: 72px;
       text-align: center;
       color: #ccc;
+    }
+    /* Two-Tier Books & Chapters Navigation (Visible on Mobile & Full Screen) */
+    #toc-container {
+      flex-shrink: 0;
+      width: 100%;
+      background: #0d0d0d;
+      border-top: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+      z-index: 25;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .scroll-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .scroll-row::-webkit-scrollbar { display: none; }
+    #books-row {
+      border-bottom: 1px solid #222;
+    }
+    #chapters-row {
+      background: #131313;
+    }
+    .row-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #9ca3af;
+      font-weight: 700;
+      margin-right: 2px;
+      white-space: nowrap;
+    }
+    .nav-pill {
+      background: #222222;
+      color: #e5e7eb;
+      border: 1px solid #3a3a3a;
+      padding: 6px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+      transition: all 0.15s ease;
+    }
+    .nav-pill:hover {
+      background: #303030;
+      color: #ffffff;
+    }
+    .book-pill.active {
+      background: #d97706;
+      color: #ffffff;
+      border-color: #f59e0b;
+      font-weight: 600;
+    }
+    .chapter-pill.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #3b82f6;
+      font-weight: 600;
     }
   </style>
 </head>
 <body>
 
-  <!-- Mobile Link Banner -->
   <div id="mobile-banner">
     Accessing by mobile? <a href="https://sahirqawi.github.io/Codex-of-divine-stuff/" target="_blank" rel="noopener">Click here to open in full screen</a>
   </div>
 
   <div id="loader">
     <div class="spinner"></div>
-    <div id="loading-text">Loading Codex of Divine...</div>
+    <div id="loading-text">Loading The Codex of the Divine...</div>
   </div>
 
   <div id="book-wrapper">
@@ -124,21 +191,323 @@
 
   <div id="controls">
     <button id="prev-btn">◀ Prev</button>
-    <span id="page-info">Page 1</span>
+    <span id="page-info">1 / 136</span>
     <button id="next-btn">Next ▶</button>
     <button id="fs-btn">⛶ Full Screen</button>
+  </div>
+
+  <div id="toc-container">
+    <div id="books-row" class="scroll-row"></div>
+    <div id="chapters-row" class="scroll-row"></div>
   </div>
 
   <script>
     const PDF_URL = 'https://cdn.jsdelivr.net/gh/SahirQawi/Codex-of-divine-stuff@main/Codex%20of%20divine.pdf';
     const GITHUB_PAGES_URL = 'https://sahirqawi.github.io/Codex-of-divine-stuff/';
 
-    // Hide the "Accessing by mobile?" banner if already open directly on GitHub Pages
+    const TABLE_OF_CONTENTS = [
+      {
+        title: "Cover & Prologue",
+        page: 1,
+        chapters: [
+          { title: "Cover", page: 1 },
+          { title: "Prologue", page: 2 }
+        ]
+      },
+      {
+        title: "Book 1: The Nascent Exhalation",
+        page: 3,
+        chapters: [
+          { title: "Book 1 Title", page: 3 },
+          { title: "Ch I: The Primordial Dawn", page: 4 },
+          { title: "Ch II: The Rise of the Dragon", page: 5 },
+          { title: "Ch III: The Realms and the Keepers", page: 7 },
+          { title: "Ch IV: The Shaping of the Tangible", page: 8 },
+          { title: "Ch V: The Tomes of Destiny", page: 10 },
+          { title: "Ch VI: The Judgment of Zulmara", page: 12 },
+          { title: "Ch VII: The Liaison Goddesses", page: 14 },
+          { title: "Ch VIII: The Covenant of Free Will", page: 15 },
+          { title: "Ch IX: The Tabula Rasa", page: 16 },
+          { title: "Ch X: Chelip, the Radiant Steward", page: 17 },
+          { title: "Ch XI: Sehath, the Balm of Compassion", page: 18 },
+          { title: "Ch XII: Nila, the Mistress of Aether", page: 19 },
+          { title: "Ch XIII: Medha, the Light of Intellect", page: 20 },
+          { title: "Ch XIV: The Luminarium, Greed of Mortals", page: 21 },
+          { title: "Ch XV: Mohabi, the Hearth of Love", page: 23 },
+          { title: "Ch XVI: Samuhik, the Ultimate Avatar", page: 25 },
+          { title: "Ch XVII: The Avatar of Justice", page: 26 }
+        ]
+      },
+      {
+        title: "Book 2: The Realms Of Existence",
+        page: 27,
+        chapters: [
+          { title: "Book 2 Title", page: 27 },
+          { title: "Ch I: The Tripartite Heavens", page: 28 },
+          { title: "Ch II: The Sanctuary of the Goddesses", page: 29 },
+          { title: "Ch III: The Eternal Present", page: 30 },
+          { title: "Ch IV: The Spiritual Expanse", page: 31 },
+          { title: "Ch V: The Mortal Domain", page: 32 }
+        ]
+      },
+      {
+        title: "Book 3: The Earthly Struggle",
+        page: 34,
+        chapters: [
+          { title: "Book 3 Title", page: 34 },
+          { title: "Ch I: The Weight of Mortality", page: 35 },
+          { title: "Ch II: The Gathering of the Herds", page: 36 },
+          { title: "Ch III: The Rise of the Tribes", page: 38 },
+          { title: "Ch IV: The Great Sundering", page: 39 },
+          { title: "Ch V: The Crossing of the Continents", page: 41 },
+          { title: "Ch VI: The Birth of Divided Cultures", page: 42 },
+          { title: "Ch VII: The Forge and the Flame", page: 44 },
+          { title: "Ch VIII: The Adaptation of the Flesh", page: 45 },
+          { title: "Ch IX: The Taming of the Seed", page: 47 },
+          { title: "Ch X: The Covenant of the Fold", page: 48 },
+          { title: "Ch XI: The Law of the Fence", page: 50 },
+          { title: "Ch XII: The Fortification of the Mind", page: 51 },
+          { title: "Ch XIII: The Turning of the World", page: 53 },
+          { title: "Ch XIV: The Memory of the Reed", page: 54 },
+          { title: "Ch XV: The Loom of Civilization", page: 56 },
+          { title: "Ch XVI: The Veiling of the Source", page: 57 },
+          { title: "Ch XVII: The Amnesia of the Flesh", page: 59 }
+        ]
+      },
+      {
+        title: "Book 4: The Ethereal Enclave",
+        page: 61,
+        chapters: [
+          { title: "Book 4 Title", page: 61 },
+          { title: "Ch I: The Memory of the Enclave", page: 62 },
+          { title: "Ch II: The Invisible Scribes", page: 63 },
+          { title: "Ch III: The Celestial Scouring", page: 64 },
+          { title: "Ch IV: The Vessel of Renewal", page: 65 },
+          { title: "Ch V: The Constitution of the Spirit", page: 66 },
+          { title: "Ch VI: The Vibrational Life Force", page: 67 },
+          { title: "Ch VII: The Limits of the Flesh", page: 68 },
+          { title: "Ch VIII: Ire Cum Flumine", page: 69 },
+          { title: "Ch IX: The Benevolent Guardians", page: 70 },
+          { title: "Ch X: The Ancient Sight", page: 71 },
+          { title: "Ch XI: The Shadow of Unresolved Pain", page: 72 },
+          { title: "Ch XII: The Rites of Guidance", page: 73 },
+          { title: "Ch XIII: The Ascent to the Enclave", page: 75 },
+          { title: "Ch XIV: The Protocol of Communion", page: 76 }
+        ]
+      },
+      {
+        title: "Book 5: The Ledger of Iniquitous Deeds",
+        page: 78,
+        chapters: [
+          { title: "Book 5 Title", page: 78 },
+          { title: "Ch I: The Corruption of the Essence", page: 79 },
+          { title: "Ch II: The Violence of the Hand", page: 80 },
+          { title: "Ch III: The Chains of Oppression", page: 81 },
+          { title: "Ch IV: The Neglect of the Vulnerable", page: 83 },
+          { title: "Ch V: The Weight of the Abyss", page: 84 },
+          { title: "Ch VI: The Loom of Rebirth", page: 85 },
+          { title: "Ch VII: The Illusion of Damnation", page: 87 },
+          { title: "Ch VIII: The Repository of Experience", page: 88 },
+          { title: "Ch IX: The Dignity of the Path", page: 89 },
+          { title: "Ch X: The Infinite Continuum", page: 90 }
+        ]
+      },
+      {
+        title: "Book 6: The Covenant of the Two Flames",
+        page: 92,
+        chapters: [
+          { title: "Book 6 Title", page: 92 },
+          { title: "Ch I: The Arrival of the Sacred Spark", page: 93 },
+          { title: "Ch II: Covenant of the Two Flames", page: 94 },
+          { title: "Ch III: The Dissolving of the Heavy Garment", page: 96 },
+          { title: "Ch IV: The Rite of the Transition", page: 97 }
+        ]
+      },
+      {
+        title: "Book 7: The Virtues Of The Sovereign Soul",
+        page: 99,
+        chapters: [
+          { title: "Book 7 Title", page: 99 },
+          { title: "Ch I: Integrity - The Unwavering Foundation", page: 100 },
+          { title: "Ch II: Respect — The Honor of the Spark", page: 101 },
+          { title: "Ch III: Courage — The Fire of the Will", page: 102 },
+          { title: "Ch IV: Honor — The Judge of the Inner Sanctum", page: 103 },
+          { title: "Ch V: Compassion — The Bridge of Mercy", page: 104 },
+          { title: "Ch VI: Honesty — The Social Glue of Truth", page: 105 },
+          { title: "Ch VII: Loyalty — The Covenant of the Fold", page: 106 }
+        ]
+      },
+      {
+        title: "Book 8: The Shadow of the Iron Fence",
+        page: 107,
+        chapters: [
+          { title: "Book 8 Title", page: 107 },
+          { title: "Ch I: The Desolation of Karkhan", page: 108 },
+          { title: "Ch II: The Prayer of the Sovereign Soul", page: 109 },
+          { title: "Ch III: The Manifestation of the Divine", page: 110 },
+          { title: "Ch IV: The Restoration of the Covenant", page: 111 }
+        ]
+      },
+      {
+        title: "Book 9: Cleansing of the Wells",
+        page: 113,
+        chapters: [
+          { title: "Book 9 Title", page: 113 },
+          { title: "Ch I: The Breath of Decay", page: 114 },
+          { title: "Ch II: The Visitor from the Veil", page: 115 },
+          { title: "Ch III: The Cleansing of the Wells", page: 117 },
+          { title: "Ch IV: The Return to the Stars", page: 118 }
+        ]
+      },
+      {
+        title: "Book 10: Enlightenment of the Labyrinth",
+        page: 120,
+        chapters: [
+          { title: "Book 10 Title", page: 120 },
+          { title: "Ch I: The Shadows of Ignorance", page: 121 },
+          { title: "Ch II: The Meeting in the Heights", page: 122 },
+          { title: "Ch III: The Breaking of the Circles", page: 124 },
+          { title: "Ch IV: The Return to Enlightenment", page: 125 }
+        ]
+      },
+      {
+        title: "Book 11: Cycle of the Great Wind",
+        page: 127,
+        chapters: [
+          { title: "Book 11 Title", page: 127 },
+          { title: "Ch I: The Changing of the Air", page: 128 },
+          { title: "Ch II: The Guidance of the Sky", page: 129 },
+          { title: "Ch III: The Solitary Flame of Awareness", page: 131 },
+          { title: "Ch IV: The Duty of Realization", page: 132 },
+          { title: "Ch V: The Great Commission of Alignment", page: 134 },
+          { title: "Back Seal", page: 136 }
+        ]
+      }
+    ];
+
     if (window.self === window.top) {
       document.getElementById('mobile-banner').style.display = 'none';
     }
 
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let pageFlip = null;
+    let totalPdfPages = 136;
+    let activeBookIndex = 0;
+    let pageAspectRatio = 0.7;
+
+    const booksRow = document.getElementById('books-row');
+    const chaptersRow = document.getElementById('chapters-row');
+
+    function jumpToPdfPage(pdfPageNum) {
+      if (!pageFlip) return;
+      const targetIndex = Math.max(0, Math.min(pdfPageNum - 1, totalPdfPages - 1));
+      pageFlip.turnToPage(targetIndex);
+    }
+
+    function renderBooksAndChapters(currentPdfPage = 1) {
+      let matchedBookIdx = 0;
+      for (let i = 0; i < TABLE_OF_CONTENTS.length; i++) {
+        if (currentPdfPage >= TABLE_OF_CONTENTS[i].page) {
+          matchedBookIdx = i;
+        }
+      }
+      activeBookIndex = matchedBookIdx;
+
+      booksRow.innerHTML = '<span class="row-label">Books:</span>';
+      TABLE_OF_CONTENTS.forEach((book, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'nav-pill book-pill' + (idx === activeBookIndex ? ' active' : '');
+        btn.textContent = book.title;
+        btn.addEventListener('click', () => {
+          jumpToPdfPage(book.page);
+          renderBooksAndChapters(book.page);
+        });
+        booksRow.appendChild(btn);
+        if (idx === activeBookIndex) {
+          setTimeout(() => btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }), 10);
+        }
+      });
+
+      const currentBook = TABLE_OF_CONTENTS[activeBookIndex];
+      chaptersRow.innerHTML = '<span class="row-label">Chapters:</span>';
+
+      if (!currentBook.chapters || currentBook.chapters.length === 0) {
+        chaptersRow.style.display = 'none';
+        return;
+      }
+      chaptersRow.style.display = 'flex';
+
+      let matchedChapterIdx = 0;
+      for (let j = 0; j < currentBook.chapters.length; j++) {
+        if (currentPdfPage >= currentBook.chapters[j].page) {
+          matchedChapterIdx = j;
+        }
+      }
+
+      currentBook.chapters.forEach((ch, chIdx) => {
+        const btn = document.createElement('button');
+        btn.className = 'nav-pill chapter-pill' + (chIdx === matchedChapterIdx ? ' active' : '');
+        btn.textContent = ch.title;
+        btn.addEventListener('click', () => {
+          jumpToPdfPage(ch.page);
+          renderBooksAndChapters(ch.page);
+        });
+        chaptersRow.appendChild(btn);
+        if (chIdx === matchedChapterIdx) {
+          setTimeout(() => btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }), 10);
+        }
+      });
+    }
+
+    function calculateBookDimensions() {
+      const wrapper = document.getElementById('book-wrapper');
+      const isMobile = window.innerWidth < 768;
+      const maxH = Math.max(150, wrapper.clientHeight - 16);
+      const maxW = isMobile ? (wrapper.clientWidth - 16) : ((wrapper.clientWidth - 32) / 2);
+
+      let pageHeight = maxH;
+      let pageWidth = pageHeight * pageAspectRatio;
+
+      if (pageWidth > maxW) {
+        pageWidth = maxW;
+        pageHeight = pageWidth / pageAspectRatio;
+      }
+      return { width: Math.floor(pageWidth), height: Math.floor(pageHeight), isMobile };
+    }
+
+    function rebuildFlipbookAtCurrentPage() {
+      if (!pageFlip) return;
+      const currentPageIdx = pageFlip.getCurrentPageIndex();
+      const pagesHTML = Array.from(document.querySelectorAll('.page')).map(el => el.cloneNode(true));
+      
+      pageFlip.destroy();
+      const wrapper = document.getElementById('book-wrapper');
+      wrapper.innerHTML = '<div id="flipbook"></div>';
+      const flipbookEl = document.getElementById('flipbook');
+      pagesHTML.forEach(p => flipbookEl.appendChild(p));
+
+      const dims = calculateBookDimensions();
+      pageFlip = new St.PageFlip(flipbookEl, {
+        width: dims.width,
+        height: dims.height,
+        size: 'fixed',
+        showCover: true,
+        usePortrait: dims.isMobile,
+        mobileScrollSupport: false,
+        maxShadowOpacity: 0.4
+      });
+
+      pageFlip.loadFromHTML(document.querySelectorAll('.page'));
+      pageFlip.turnToPage(currentPageIdx);
+
+      const pageInfo = document.getElementById('page-info');
+      pageFlip.on('flip', () => {
+        const currentPdfPage = pageFlip.getCurrentPageIndex() + 1;
+        pageInfo.textContent = `${currentPdfPage} / ${totalPdfPages}`;
+        renderBooksAndChapters(currentPdfPage);
+      });
+    }
 
     async function initBook() {
       const loadingText = document.getElementById('loading-text');
@@ -146,16 +515,15 @@
       
       try {
         const pdf = await pdfjsLib.getDocument(PDF_URL).promise;
-        const totalPages = pdf.numPages;
+        totalPdfPages = pdf.numPages;
 
         const firstPage = await pdf.getPage(1);
         const baseViewport = firstPage.getViewport({ scale: 1 });
-        const aspectRatio = baseViewport.width / baseViewport.height;
+        pageAspectRatio = baseViewport.width / baseViewport.height;
+        const renderScale = window.innerWidth < 768 ? 1.4 : 1.7;
 
-        const renderScale = window.innerWidth < 768 ? 1.5 : 1.8;
-
-        for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-          loadingText.textContent = `Rendering page ${pageNum} of ${totalPages}...`;
+        for (let pageNum = 1; pageNum <= totalPdfPages; pageNum++) {
+          loadingText.textContent = `Rendering page ${pageNum} of ${totalPdfPages}...`;
           const page = await pdf.getPage(pageNum);
           const viewport = page.getViewport({ scale: renderScale });
 
@@ -172,25 +540,13 @@
           flipbookEl.appendChild(pageDiv);
         }
 
-        const wrapper = document.getElementById('book-wrapper');
-        const isMobile = window.innerWidth < 768;
-        const maxH = wrapper.clientHeight - 24;
-        const maxW = isMobile ? (wrapper.clientWidth - 24) : ((wrapper.clientWidth - 48) / 2);
-
-        let pageHeight = maxH;
-        let pageWidth = pageHeight * aspectRatio;
-
-        if (pageWidth > maxW) {
-          pageWidth = maxW;
-          pageHeight = pageWidth / aspectRatio;
-        }
-
-        const pageFlip = new St.PageFlip(flipbookEl, {
-          width: Math.floor(pageWidth),
-          height: Math.floor(pageHeight),
+        const dims = calculateBookDimensions();
+        pageFlip = new St.PageFlip(flipbookEl, {
+          width: dims.width,
+          height: dims.height,
           size: 'fixed',
           showCover: true,
-          usePortrait: isMobile,
+          usePortrait: dims.isMobile,
           mobileScrollSupport: false,
           maxShadowOpacity: 0.4
         });
@@ -198,18 +554,20 @@
         pageFlip.loadFromHTML(document.querySelectorAll('.page'));
 
         const pageInfo = document.getElementById('page-info');
-        const updatePageInfo = () => {
-          const current = pageFlip.getCurrentPageIndex() + 1;
-          pageInfo.textContent = `${current} / ${totalPages}`;
+        const onPageChange = () => {
+          const currentPdfPage = pageFlip.getCurrentPageIndex() + 1;
+          pageInfo.textContent = `${currentPdfPage} / ${totalPdfPages}`;
+          renderBooksAndChapters(currentPdfPage);
         };
-        updatePageInfo();
 
-        pageFlip.on('flip', updatePageInfo);
+        onPageChange();
+        pageFlip.on('flip', onPageChange);
+
         document.getElementById('prev-btn').addEventListener('click', () => pageFlip.flipPrev());
         document.getElementById('next-btn').addEventListener('click', () => pageFlip.flipNext());
 
-        // Full Screen Button Handler (falls back to opening GitHub Pages on iOS Safari)
-        document.getElementById('fs-btn').addEventListener('click', () => {
+        const fsBtn = document.getElementById('fs-btn');
+        fsBtn.addEventListener('click', () => {
           const elem = document.documentElement;
           if (!document.fullscreenElement && !document.webkitFullscreenElement) {
             if (elem.requestFullscreen) {
@@ -228,6 +586,16 @@
           }
         });
 
+        // Automatically resize the book when entering/exiting Full Screen or rotating a phone
+        const handleResize = () => {
+          const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+          fsBtn.textContent = isFs ? '✕ Exit Full Screen' : '⛶ Full Screen';
+          setTimeout(rebuildFlipbookAtCurrentPage, 150);
+        };
+        document.addEventListener('fullscreenchange', handleResize);
+        document.addEventListener('webkitfullscreenchange', handleResize);
+        window.addEventListener('orientationchange', handleResize);
+
         document.getElementById('loader').style.display = 'none';
       } catch (err) {
         loadingText.textContent = 'Error loading PDF: ' + err.message;
@@ -235,6 +603,7 @@
       }
     }
 
+    renderBooksAndChapters(1);
     initBook();
   </script>
 </body>
