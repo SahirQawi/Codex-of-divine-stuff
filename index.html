@@ -635,33 +635,6 @@
       user-select: none;
     }
 
-    .verse-actions {
-      display: none;
-      margin-top: 8px;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .verse-row.selected .verse-actions {
-      display: flex;
-    }
-
-    .v-action-btn {
-      background: var(--surface-solid);
-      color: var(--gold-bright);
-      border: 1px solid var(--border-gold);
-      border-radius: 6px;
-      padding: 4px 10px;
-      font-family: var(--font-ui);
-      font-size: 12px;
-      cursor: pointer;
-    }
-
-    .v-action-btn:hover {
-      background: var(--gold-soft);
-      border-color: var(--cyan);
-    }
-
     .colophon-end {
       text-align: center;
       padding-top: 28px;
@@ -1025,10 +998,6 @@
                   .map(v => `
                     <div class="verse-row" id="v-${book.number}-${chap.chapter}-${v.verse}" data-b="${bIdx}" data-c="${cIdx}" data-v="${v.verse}">
                       <span class="verse-num">${v.ref}</span><span class="verse-text">${v.text}</span>
-                      <div class="verse-actions">
-                        <button class="v-action-btn" data-act="copy">Copy Verse</button>
-                        <button class="v-action-btn" data-act="link">Copy Link</button>
-                      </div>
                     </div>
                   `)
                   .join("");
@@ -1070,33 +1039,8 @@
         streamEl.innerHTML = prologueHtml + booksHtml + colophonHtml;
 
         streamEl.addEventListener("click", e => {
-          const actionBtn = e.target.closest(".v-action-btn");
           const row = e.target.closest(".verse-row");
           if (!row) return;
-
-          const bIdx = Number(row.dataset.b);
-          const cIdx = Number(row.dataset.c);
-          const vNum = Number(row.dataset.v);
-          const book = CODEX.books[bIdx];
-          const chap = book.chapters[cIdx];
-          const verseObj = chap.verses.find(v => v.verse === vNum);
-          if (!verseObj) return;
-
-          if (actionBtn) {
-            e.stopPropagation();
-            const act = actionBtn.dataset.act;
-            if (act === "copy") {
-              const citation = `${book.fullTitle} — ${chap.title} (${verseObj.ref}): "${verseObj.text}"`;
-              navigator.clipboard?.writeText(citation);
-              showToast(`Copied ${book.label} ${verseObj.ref}`);
-            } else if (act === "link") {
-              const hash = `#book-${book.number}/ch-${chap.chapter}/v-${verseObj.verse}`;
-              try { history.replaceState(null, "", hash); } catch (_) {}
-              navigator.clipboard?.writeText(window.location.href.split("#")[0] + hash);
-              showToast(`Copied link to ${book.label} ${verseObj.ref}`);
-            }
-            return;
-          }
 
           const wasSelected = row.classList.contains("selected");
           streamEl.querySelectorAll(".verse-row.selected").forEach(el => el.classList.remove("selected"));
@@ -1107,6 +1051,8 @@
       }
 
       function scrollToPrologue() {
+        state.activeBookIdx = -1;
+        state.activeChapterIdx = 0;
         const el = document.getElementById("prologue");
         el?.scrollIntoView({ behavior: "smooth", block: "start" });
       }
@@ -1116,6 +1062,8 @@
           scrollToPrologue();
           return;
         }
+        state.activeBookIdx = bookIdx;
+        state.activeChapterIdx = chapterIdx;
         const book = CODEX.books[bookIdx];
         const chap = book.chapters[chapterIdx];
         const target =
@@ -1126,6 +1074,8 @@
       }
 
       function scrollToVerse(bookIdx, chapterIdx, verseNum) {
+        state.activeBookIdx = bookIdx;
+        state.activeChapterIdx = chapterIdx;
         const book = CODEX.books[bookIdx];
         const chap = book.chapters[chapterIdx];
         const target = document.getElementById(`v-${book.number}-${chap.chapter}-${verseNum}`);
@@ -1134,33 +1084,6 @@
           target.classList.add("selected");
           target.scrollIntoView({ behavior: "smooth", block: "center" });
         }
-      }
-
-      function setupScrollTracker() {
-        let saveThrottle = null;
-        const observer = new IntersectionObserver(
-          entries => {
-            for (const entry of entries) {
-              if (entry.isIntersecting) {
-                const bIdx = Number(entry.target.dataset.bookIdx);
-                const cIdx = Number(entry.target.dataset.chapIdx);
-                state.activeBookIdx = bIdx;
-                state.activeChapterIdx = cIdx;
-
-                clearTimeout(saveThrottle);
-                saveThrottle = setTimeout(() => {
-                  store.set("lastPosition", { bookIdx: bIdx, chapterIdx: cIdx });
-                }, 400);
-              }
-            }
-          },
-          {
-            rootMargin: "-15% 0px -70% 0px",
-            threshold: 0
-          }
-        );
-
-        document.querySelectorAll("#prologue, .chapter-block").forEach(sec => observer.observe(sec));
       }
 
       document.addEventListener("keydown", e => {
@@ -1218,16 +1141,6 @@
           }
           return;
         }
-        const savedPos = store.get("lastPosition", null);
-        if (savedPos && typeof savedPos.bookIdx === "number" && savedPos.bookIdx >= 0) {
-          const bIdx = Math.min(CODEX.books.length - 1, savedPos.bookIdx);
-          const cIdx = Math.min(CODEX.books[bIdx].chapters.length - 1, Math.max(0, savedPos.chapterIdx || 0));
-          state.activeBookIdx = bIdx;
-          state.activeChapterIdx = cIdx;
-          if (bIdx > 0 || cIdx > 0) {
-            setTimeout(() => scrollToChapter(bIdx, cIdx), 80);
-          }
-        }
       }
 
       // Boot
@@ -1235,7 +1148,6 @@
       populateBooks();
       renderFullContinuousCodex();
       syncDrawerSelectors(state.activeBookIdx, state.activeChapterIdx);
-      setupScrollTracker();
       restoreInitialScroll();
     })();
   </script>
